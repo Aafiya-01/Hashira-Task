@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Polynomial Constant Finder - Task by Aafiya</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #1a1a1a;
+            color: #00ff00;
+            line-height: 1.6;
+        }
+        .container {
+            background-color: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        h1, h2 {
+            color: #58a6ff;
+            border-bottom: 1px solid #30363d;
+            padding-bottom: 10px;
+        }
+        textarea {
+            width: 100%;
+            min-height: 200px;
+            background-color: #0d1117;
+            color: #00ff00;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            resize: vertical;
+        }
+        button {
+            background-color: #238636;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #2ea043;
+        }
+        button:disabled {
+            background-color: #484f58;
+            cursor: not-allowed;
+        }
+        .output {
+            background-color: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 15px;
+            margin-top: 10px;
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        .error {
+            color: #ff6b6b;
+            background-color: #2d1b1b;
+            border-left: 4px solid #ff6b6b;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .success {
+            color: #51cf66;
+            background-color: #1b2d1b;
+            border-left: 4px solid #51cf66;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .file-input {
+            background-color: #21262d;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: center;
+        }
+        .file-input label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: bold;
+            color: #58a6ff;
+        }
+        input[type="file"] {
+            color: #00ff00;
+            background-color: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 10px;
+            width: 100%;
+            max-width: 400px;
+        }
+        .upload-instruction {
+            background-color: #1f2937;
+            border: 1px solid #374151;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 20px 0;
+            color: #d1d5db;
+        }
+        .clear-button {
+            background-color: #dc2626;
+        }
+        .clear-button:hover {
+            background-color: #ef4444;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Polynomial Constant Finder - Task by Aafiya</h1>
+        <p>This tool finds constant using Shamir's Secret Sharing and Lagrange interpolation.</p>
+        
+        <div class="upload-instruction">
+            <h3>Instructions:</h3>
+            <p>1. Upload a JSON file containing your test case data</p>
+            <p>2. Click "Find constant" to process the data</p>
+        </div>
+
+        <div class="file-input">
+            <label for="fileInput">📁 Upload JSON Test Case File:</label>
+            <input type="file" id="fileInput" accept=".json" onchange="handleFileUpload(event)">
+        </div>
+
+        <h2>JSON Data Preview</h2>
+        <textarea id="jsonInput" placeholder='Upload a JSON file using the file input above to see the data here...' readonly></textarea>
+        
+        <div style="text-align: center;">
+            <button onclick="findSecret()">Find constant</button>
+            <button class="clear-button" onclick="clearInput()">Clear Data</button>
+        </div>
+        
+        <h2>Output</h2>
+        <div id="output" class="output">Please upload a JSON file to begin processing...</div>
+    </div>
+
+    <script>
+        // Function to convert a number from any base to decimal
+        function baseToDecimal(value, base) {
+            const digits = '0123456789abcdefghijklmnopqrstuvwxyz';
+            let result = 0;
+            const baseNum = parseInt(base);
+            
+            for (let i = 0; i < value.length; i++) {
+                const digit = digits.indexOf(value[i].toLowerCase());
+                if (digit >= baseNum || digit < 0) {
+                    throw new Error(`Invalid digit '${value[i]}' for base ${base}`);
+                }
+                result = result * baseNum + digit;
+            }
+            
+            return result;
+        }
+
+        // Lagrange interpolation to find f(0) - the secret
+        function lagrangeInterpolation(points) {
+            const n = points.length;
+            let result = 0;
+            
+            for (let i = 0; i < n; i++) {
+                let term = points[i].y;
+                
+                // Calculate the Lagrange basis polynomial L_i(0)
+                for (let j = 0; j < n; j++) {
+                    if (i !== j) {
+                        // L_i(0) = (0 - x_j) / (x_i - x_j) = -x_j / (x_i - x_j)
+                        term = term * (-points[j].x) / (points[i].x - points[j].x);
+                    }
+                }
+                
+                result += term;
+            }
+            
+            return Math.round(result); // Round to nearest integer
+        }
+
+        // Main function to solve the problem
+        function processSecretFinding(jsonData) {
+            try {
+                const data = typeof jsonData === 'string' ? JSON.parse(jsonData) : jsonData;
+                const n = data.keys.n;
+                const k = data.keys.k;
+                
+                let output = `Number of roots provided (n): ${n}\n`;
+                output += `Minimum roots required (k): ${k}\n\n`;
+                
+                // Parse and decode all points
+                const points = [];
+                
+                for (let i = 1; i <= n; i++) {
+                    if (data[i.toString()]) {
+                        const x = i;
+                        const base = parseInt(data[i.toString()].base);
+                        const encodedValue = data[i.toString()].value;
+                        
+                        try {
+                            const y = baseToDecimal(encodedValue, base);
+                            points.push({ x, y });
+                            output += `Point ${i}: x=${x}, y=${y} (decoded from "${encodedValue}" in base ${base})\n`;
+                        } catch (error) {
+                            output += `Error decoding point ${i}: ${error.message}\n`;
+                        }
+                    }
+                }
+                
+                if (points.length < k) {
+                    throw new Error(`Not enough valid points! Need at least ${k} points, but only got ${points.length}.`);
+                }
+                
+                // We only need k points to solve for the polynomial
+                const requiredPoints = points.slice(0, k);
+                output += `\nUsing first ${k} points for interpolation:\n`;
+                requiredPoints.forEach(point => {
+                    output += `   (${point.x}, ${point.y})\n`;
+                });
+                
+                // Find the secret using Lagrange interpolation
+                const secret = lagrangeInterpolation(requiredPoints);
+                
+                output += `\nSECRET (constant term): ${secret}\n`;
+                output += `\nCalculation completed successfully!`;
+                
+                return { success: true, output, secret };
+                
+            } catch (error) {
+                return { 
+                    success: false, 
+                    output: `Error: ${error.message}\n\nPlease check your JSON format and try again.`,
+                    error: error.message
+                };
+            }
+        }
+
+        // UI Functions
+        function findSecret() {
+            const input = document.getElementById('jsonInput').value.trim();
+            const outputDiv = document.getElementById('output');
+            
+            if (!input) {
+                outputDiv.innerHTML = '<div class="error">Please upload a JSON file first.</div>';
+                return;
+            }
+            
+            const result = processSecretFinding(input);
+            
+            if (result.success) {
+                outputDiv.innerHTML = `<div class="success">Success! Secret found: ${result.secret}</div><pre>${result.output}</pre>`;
+            } else {
+                outputDiv.innerHTML = `<div class="error">${result.output}</div>`;
+            }
+        }
+
+        function clearInput() {
+            document.getElementById('jsonInput').value = '';
+            document.getElementById('fileInput').value = '';
+            document.getElementById('output').innerHTML = 'Data cleared. Please upload a JSON file to begin processing...';
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            const outputDiv = document.getElementById('output');
+            
+            if (!file) {
+                return;
+            }
+            
+            if (file.type !== 'application/json' && !file.name.toLowerCase().endsWith('.json')) {
+                outputDiv.innerHTML = '<div class="error">Please select a valid JSON file (.json extension required).</div>';
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    // Validate that it's proper JSON
+                    const jsonData = JSON.parse(e.target.result);
+                    
+                    // Display the formatted JSON in the textarea
+                    document.getElementById('jsonInput').value = JSON.stringify(jsonData, null, 2);
+                    
+                    // Show success message
+                    outputDiv.innerHTML = `<div class="success">File "${file.name}" loaded successfully!</div><p>JSON data has been loaded and is ready for processing. Click "Find Secret" to begin calculation.</p>`;
+                    
+                } catch (error) {
+                    outputDiv.innerHTML = `<div class="error">Error parsing JSON file: ${error.message}</div><p>Please ensure your file contains valid JSON format.</p>`;
+                    document.getElementById('jsonInput').value = '';
+                }
+            };
+            
+            reader.onerror = function() {
+                outputDiv.innerHTML = '<div class="error">Error reading the file. Please try again.</div>';
+            };
+            
+            reader.readAsText(file);
+        }
+    </script>
+</body>
+</html>
